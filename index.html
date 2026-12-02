@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMAC API Authentication Lab</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0d1017; --panel:#151b26; --panel2:#101620; --line:#293344; --text:#e8edf5; --muted:#9aa7ba; --red:#e34b5f; --green:#3ac38a; --yellow:#e9bd58; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 15% 0%,#25151d 0,#0d1017 38rem); color:var(--text); font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
+    main { max-width:1050px; margin:0 auto; padding:36px 20px 60px; }
+    header { margin-bottom:25px; }
+    .eyebrow { color:#ff8592; text-transform:uppercase; font-size:12px; font-weight:750; letter-spacing:.14em; }
+    h1 { margin:7px 0 8px; font-size:clamp(29px,5vw,43px); line-height:1.12; }
+    h1 span { color:#ff6678; }
+    .lead { color:var(--muted); max-width:760px; margin:0; }
+    .notice { margin:20px 0; padding:13px 15px; border:1px solid #68404a; background:#211820; border-radius:12px; color:#f1d6da; }
+    .notice strong { color:#ff9aa5; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:17px; align-items:start; }
+    .panel { border:1px solid var(--line); border-radius:15px; background:linear-gradient(180deg,#171e2a,#121822); padding:19px; box-shadow:0 12px 30px #0003; }
+    .panel h2 { margin:0 0 15px; font-size:18px; }
+    label { display:block; color:#bac5d5; font-size:13px; font-weight:650; margin:13px 0 6px; }
+    input,textarea { width:100%; border:1px solid #344156; border-radius:9px; background:#0d131d; color:var(--text); padding:11px 12px; font:14px ui-monospace,SFMono-Regular,Consolas,monospace; outline:none; }
+    input:focus,textarea:focus { border-color:#e45b6b; box-shadow:0 0 0 3px #e45b6b20; }
+    textarea { min-height:112px; resize:vertical; }
+    .hint { font-size:12px; color:var(--muted); margin:5px 0 0; }
+    .buttons { display:flex; flex-wrap:wrap; gap:9px; margin-top:17px; }
+    button { border:0; border-radius:9px; padding:11px 14px; cursor:pointer; color:white; background:#c83f54; font-weight:750; }
+    button:hover { filter:brightness(1.12); }
+    button.secondary { background:#303c50; }
+    button.danger { background:#71313b; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    #result { min-height:235px; background:#0a1018; color:#dce5f1; border:1px solid var(--line); border-radius:11px; padding:13px; white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .status { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:5px 9px; border-radius:99px; background:#293344; color:#c4d0df; margin-bottom:10px; }
+    .status.ok { color:#8af0c2; background:#14382d; }
+    .status.bad { color:#ff9ca7; background:#45232b; }
+    .status.wait { color:#f4d58b; background:#43371d; }
+    .full { grid-column:1/-1; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .step { background:#101722; border:1px solid var(--line); padding:12px; border-radius:10px; }
+    .step b { color:#ff8390; display:block; margin-bottom:3px; }
+    .step span { color:var(--muted); font-size:13px; }
+    code { color:#ffc0c7; }
+    footer { color:#738096; font-size:12px; margin-top:19px; }
+    @media(max-width:760px){ .grid{grid-template-columns:1fr;} .full{grid-column:auto;} .steps{grid-template-columns:1fr;} main{padding:25px 14px 40px;} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Cybersecurity practical work</div>
+    <h1>HMAC <span>API Authentication</span></h1>
+    <p class="lead">Bu səhifə real backend-ə HTTP sorğusu göndərir. HMAC imzası brauzerdə yaradılır, Render-də işləyən Node.js serveri isə imzanı öz gizli açarı ilə yenidən hesablayaraq yoxlayır.</p>
+  </header>
+
+  <div class="notice"><strong>Vacib:</strong> Bu, tədris laboratoriyasıdır. Buraya yalnız Render-də özün təyin etdiyin test açarını daxil et. İctimai brauzer tətbiqində uzunmüddətli real API sirrini saxlamaq təhlükəsiz deyil; real sistemlərdə imzalama etibarlı backend/client servisində aparılır.</div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>1. Server bağlantısı və sorğu</h2>
+      <label for="apiUrl">Backend URL (Render)</label>
+      <input id="apiUrl" type="url" placeholder="https://your-service.onrender.com" autocomplete="url" />
+      <p class="hint">Render Web Service ünvanını daxil et. Axırına /api/protected yazma.</p>
+
+      <label for="keyId">API Key ID</label>
+      <input id="keyId" value="student-demo" autocomplete="off" />
+
+      <label for="secret">HMAC Secret Key</label>
+      <input id="secret" type="password" placeholder="Render-də HMAC_SECRET üçün yazdığın eyni açar" autocomplete="off" />
+      <p class="hint">Açar saytda saxlanılmır və GitHub fayllarına yazılmır. Səhifəni bağlayanda dəyər silinir.</p>
+
+      <label for="body">Sorğu məlumatı (JSON)</label>
+      <textarea id="body" spellcheck="false">{
+  "message": "Salam! Bu HMAC ilə imzalanmış API sorğusudur.",
+  "action": "get-protected-data"
+}</textarea>
+
+      <div class="buttons">
+        <button id="sendBtn">İmzala və serverə göndər</button>
+        <button id="tamperBtn" class="danger">Dəyişdirilmiş imza göndər</button>
+        <button id="replayBtn" class="secondary">Son sorğunu təkrar göndər</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Server cavabı</h2>
+      <div id="status" class="status wait">Gözləyir</div>
+      <pre id="result">Hələ sorğu göndərilməyib.
+
+Uğurlu imza: HTTP 200
+Yanlış imza: HTTP 401
+Təkrar nonce: HTTP 409</pre>
+      <p class="hint">Burada göstərilən HTTP status və JSON cavabı brauzerdə yaradılmır — real backend-dən gəlir.</p>
+    </section>
+
+    <section class="panel full">
+      <h2>3. İş prinsipi</h2>
+      <div class="steps">
+        <div class="step"><b>Client</b><span>Method, path, timestamp, nonce və body məlumatlarını birləşdirib HMAC-SHA256 imzası yaradır.</span></div>
+        <div class="step"><b>Server</b><span>Özündəki HMAC_SECRET ilə eyni mətni imzalayır və gələn imza ilə təhlükəsiz müqayisə edir.</span></div>
+        <div class="step"><b>Qoruma</b><span>Timestamp köhnə sorğunu, nonce isə eyni sorğunun təkrar istifadəsini rədd etməyə kömək edir.</span></div>
+      </div>
+    </section>
+  </div>
+  <footer>HMAC-SHA256 · HTTP POST · Timestamp validation · Nonce replay protection · Server-side verification</footer>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const METHOD = "POST";
+  const PATH = "/api/protected";
+  let lastValidRequest = null;
+
+  function setStatus(text, type) {
+    const el = $("status");
+    el.textContent = text;
+    el.className = "status " + (type || "wait");
+  }
+
+  function toHex(buffer) {
+    return Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function hmacHex(secret, message) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    );
+    return toHex(await crypto.subtle.sign("HMAC", key, enc.encode(message)));
+  }
+
+  function buildCanonical(keyId, method, path, timestamp, nonce, body) {
+    return [keyId, method, path, timestamp, nonce, body].join("\n");
+  }
+
+  function showResponse(title, status, data) {
+    const ok = status >= 200 && status < 300;
+    setStatus(`${title} · HTTP ${status}`, ok ? "ok" : "bad");
+    $("result").textContent = `HTTP ${status}\n${JSON.stringify(data, null, 2)}`;
+  }
+
+  async function transmit(request, label) {
+    setStatus("Sorğu göndərilir...", "wait");
+    $("result").textContent = "Backend cavabı gözlənilir...";
+    try {
+      const response = await fetch(request.url, {
+        method: METHOD,
+        headers: request.headers,
+        body: request.body
+      });
+      const raw = await response.text();
+      let data;
+      try { data = JSON.parse(raw); } catch { data = { response: raw }; }
+      showResponse(label, response.status, data);
+    } catch (error) {
+      setStatus("Bağlantı xətası", "bad");
+      $("result").textContent = `${error.message}\n\nYoxla:\n1. Render backend URL düzgündür?\n2. Backend deploy olunub və /health açılır?\n3. Render-də ALLOWED_ORIGIN=* təyin edilib?`;
+    }
+  }
+
+  async function createSignedRequest() {
+    const base = $("apiUrl").value.trim().replace(/\/$/, "");
+    const keyId = $("keyId").value.trim();
+    const secret = $("secret").value;
+    const body = $("body").value;
+    if (!base || !/^https:\/\//i.test(base)) throw new Error("Render backend URL-ni https:// ilə daxil et.");
+    if (!keyId || !secret) throw new Error("API Key ID və HMAC Secret Key boş qala bilməz.");
+    try { JSON.parse(body); } catch { throw new Error("Sorğu məlumatı düzgün JSON formatında deyil."); }
+
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const nonce = crypto.randomUUID();
+    const canonical = buildCanonical(keyId, METHOD, PATH, timestamp, nonce, body);
+    const signature = await hmacHex(secret, canonical);
+    return {
+      url: base + PATH,
+      body,
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": keyId,
+        "X-Timestamp": timestamp,
+        "X-Nonce": nonce,
+        "X-Signature": signature
+      }
+    };
+  }
+
+  $("sendBtn").addEventListener("click", async () => {
+    try {
+      const request = await createSignedRequest();
+      lastValidRequest = structuredClone(request);
+      await transmit(request, "İmza yoxlaması");
+    } catch (error) {
+      setStatus("Məlumat xətası", "bad");
+      $("result").textContent = error.message;
+    }
+  });
+
+  $("tamperBtn").addEventListener("click", async () => {
+    try {
+      const request = await createSignedRequest();
+      lastValidRequest = structuredClone(request);
+      const signature = request.headers["X-Signature"];
+      request.headers["X-Signature"] = (signature[0] === "0" ? "1" : "0") + signature.slice(1);
+      await transmit(request, "Dəyişdirilmiş imza testi");
+    } catch (error) {
+      setStatus("Məlumat xətası", "bad");
+      $("result").textContent = error.message;
+    }
+  });
+
+  $("replayBtn").addEventListener("click", async () => {
+    if (!lastValidRequest) {
+      setStatus("Əvvəl sorğu göndər", "wait");
+      $("result").textContent = "Əvvəlcə 'İmzala və serverə göndər' düyməsini bas. Sonra eyni sorğunu təkrar göndərə bilərsən.";
+      return;
+    }
+    await transmit(structuredClone(lastValidRequest), "Replay Attack testi");
+  });
+</script>
+</body>
+</html>
